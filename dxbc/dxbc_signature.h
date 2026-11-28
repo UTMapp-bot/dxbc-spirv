@@ -199,9 +199,17 @@ public:
   /** Writes semantic to byte array and updates name offset. */
   bool writeName(util::ByteWriter& writer, util::FourCC tag, size_t chunkOffset, size_t entryOffset, size_t nameOffset) const;
 
-  /** Checks whether signature element is valid */
-  explicit operator bool () const {
+  /** Checks whether the component type and precision name a scalar
+   *  type. A parsed entry need not: SM6 signatures (DXIL containers)
+   *  also have 16-bit and 64-bit component types. */
+  bool hasKnownType() const {
     return m_scalarType != ir::ScalarType::eUnknown;
+  }
+
+  /** Checks whether signature element is valid: parsed in full, or
+   *  made with a known type */
+  explicit operator bool () const {
+    return m_valid;
   }
 
 private:
@@ -215,6 +223,7 @@ private:
   ir::ScalarType                m_scalarType    = ir::ScalarType::eUnknown;
   ComponentType                 m_componentType = ComponentType::eVoid;
   MinPrecision                  m_minPrecision  = MinPrecision::eNone;
+  bool                          m_valid         = false;
 
   void resetOnError();
 

@@ -830,6 +830,47 @@ void testDxbcSignatureRawTypes() {
 }
 
 
+void testDxbcSignatureSm6Types() {
+  /* SM6 signatures (DXIL containers) have 16-bit and 64-bit component
+   * types too (D3D_REGISTER_COMPONENT_TYPE 6 to 9): the entries parse,
+   * and only writing them again is refused */
+  Signature sig(util::FourCC("ISG1"));
+  sig.add(SignatureEntry("POSITION", 0u, 0, 0u, 0xf0fu, SignatureSysval::eNone, ir::ScalarType::eF32));
+  sig.add(SignatureEntry("TEXCOORD", 0u, 1, 0u, 0x303u, SignatureSysval::eNone, ir::ScalarType::eF32));
+  sig.add(SignatureEntry("TEXCOORD", 1u, 2, 0u, 0x101u, SignatureSysval::eNone, ir::ScalarType::eF32));
+
+  util::ByteWriter wr;
+  ok(sig.write(wr));
+  auto bytes = std::move(wr).extract();
+
+  /* Chunk header, entry count and offset, then 32-byte ISG1 entries whose
+   * component type is the fifth dword */
+  const uint32_t types[] = { 6u, 7u, 9u };
+
+  for (uint32_t i = 0u; i < 3u; i++)
+    bytes[8u + 8u + 32u * i + 16u] = uint8_t(types[i]);
+
+  Signature parsed(util::ByteReader(bytes.data(), bytes.size()));
+  ok(bool(parsed));
+
+  uint32_t n = 0u;
+
+  for (const auto& e : parsed) {
+    ok(bool(e));
+    ok(!e.hasKnownType());
+    ok(uint32_t(e.getComponentType()) == types[n]);
+    ok(e.getRegisterIndex() == int32_t(n));
+    n++;
+  }
+
+  ok(n == 3u);
+  ok(parsed.findSemantic(0u, "TEXCOORD", 1u) != parsed.end());
+
+  util::ByteWriter wr2;
+  ok(!parsed.write(wr2));
+}
+
+
 void testDxbcContainerChunkSize() {
   /* A chunk size close to 4 GiB must not pass for a small one where
    * size_t has 32 bits; either way the container is not valid */

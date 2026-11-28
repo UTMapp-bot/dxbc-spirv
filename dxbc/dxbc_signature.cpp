@@ -162,6 +162,9 @@ SignatureEntry::SignatureEntry(
     resetOnError();
     return;
   }
+
+  /* Whether or not the component type names a scalar type */
+  m_valid = true;
 }
 
 
@@ -200,6 +203,8 @@ SignatureEntry::SignatureEntry(
       break;
   }
 
+  m_valid = hasKnownType();
+
   for (size_t i = 0u; semanticName[i]; i++)
     m_semanticName.push_back(semanticName[i]);
   m_semanticName.push_back('\0');
@@ -222,7 +227,8 @@ SignatureEntry::SignatureEntry(
 , m_systemValue(systemValue)
 , m_scalarType(resolveType(componentType, minPrecision))
 , m_componentType(componentType)
-, m_minPrecision(minPrecision) {
+, m_minPrecision(minPrecision)
+, m_valid(hasKnownType()) {
   for (size_t i = 0u; semanticName[i]; i++)
     m_semanticName.push_back(semanticName[i]);
   m_semanticName.push_back('\0');
@@ -249,8 +255,9 @@ bool SignatureEntry::matches(const char* name) const {
 
 
 bool SignatureEntry::write(util::ByteWriter& writer, util::FourCC tag) const {
-  /* An entry which would not parse again */
-  if (!*this)
+  /* An entry which would not parse again, or whose type the DXBC
+   * consumers of what is written would not know */
+  if (!*this || !hasKnownType())
     return false;
 
   bool result = true;
